@@ -1,12 +1,13 @@
 import { supabase } from '@/lib/supabase/client';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   ScrollView,
   Share,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {
   ActivityIndicator,
@@ -40,12 +41,22 @@ export default function ClassManagementScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const classId = params.id;
   const theme = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
 
   const [classData, setClassData] = useState<any>(null);
   const [students, setStudents] = useState<EnrolledStudent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCheckingAccess, setIsCheckingAccess] = useState(true);
   const [menuVisible, setMenuVisible] = useState<string | null>(null);
+
+  const contentMaxWidth = 1100;
+  const horizontalPadding = windowWidth >= 1280 ? 48 : windowWidth >= 960 ? 36 : windowWidth >= 720 ? 28 : 20;
+  const stackWorkspaceActions = windowWidth < 520;
+  const metaColumns = useMemo(() => {
+    if (windowWidth >= 1000) return 3;
+    if (windowWidth >= 680) return 2;
+    return 1;
+  }, [windowWidth]);
 
   useEffect(() => {
     if (classId) {
@@ -281,227 +292,250 @@ export default function ClassManagementScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingHorizontal: horizontalPadding },
+        ]}
         showsVerticalScrollIndicator={false}>
-        
-        <Card style={styles.workspaceCard} mode="elevated" elevation={3}>
-          <Card.Content style={styles.workspaceContent}>
-            <View style={styles.workspaceHeader}>
-              <View>
-                <Text variant="titleMedium" style={styles.workspaceTitle}>
-                  Instructional workspace
-                </Text>
-                <Text variant="bodyMedium" style={styles.workspaceSubtitle}>
-                  Manage class materials, submissions, and analytics in one place.
-                </Text>
+        <View style={[styles.contentWrapper, { maxWidth: contentMaxWidth }]}>
+          <Card style={styles.workspaceCard} mode="elevated" elevation={3}>
+            <Card.Content style={styles.workspaceContent}>
+              <View style={styles.workspaceHeader}>
+                <View style={styles.workspaceHeaderText}>
+                  <Text variant="titleMedium" style={styles.workspaceTitle}>
+                    Instructional workspace
+                  </Text>
+                  <Text variant="bodyMedium" style={styles.workspaceSubtitle}>
+                    Manage class materials, submissions, and analytics in one place.
+                  </Text>
+                </View>
+                <Avatar.Icon size={48} icon="note-multiple-outline" style={styles.workspaceAvatar} />
               </View>
-              <Avatar.Icon size={48} icon="note-multiple-outline" style={styles.workspaceAvatar} />
-            </View>
-            <View style={styles.workspaceActions}>
-              <Button
-                mode="contained"
-                icon="folder-cog"
-                onPress={() => router.push(`/pages/classes/class-workspace?id=${classId}`)}
-              >
-                Open workspace
-              </Button>
-              <Button
-                mode="text"
-                icon="file-plus-outline"
-                onPress={() => router.push(`/pages/classes/class-workspace?id=${classId}`)}
-              >
-                Add material
-              </Button>
-            </View>
-          </Card.Content>
-        </Card>
-        
-        {/* Class Info Card */}
-        <Card style={styles.classInfoCard} mode="elevated" elevation={3}>
-          <Card.Content style={styles.classCardContent}>
-            <View style={[styles.classHeader, { backgroundColor: classData.color || theme.colors.primary }]}>
-              <View style={styles.classHeaderText}>
-                <Text variant="titleLarge" style={styles.className}>
-                  {classData.name}
-                </Text>
-                <Text variant="bodyMedium" style={styles.classSubtitle}>
-                  {classData.subject || 'Subject not set'}
-                </Text>
+              <View
+                style={[
+                  styles.workspaceActions,
+                  stackWorkspaceActions && styles.workspaceActionsStacked,
+                ]}>
+                <Button
+                  mode="contained"
+                  icon="folder-cog"
+                  onPress={() => router.push(`/pages/classes/class-workspace?id=${classId}`)}
+                  style={stackWorkspaceActions ? styles.blockButton : undefined}
+                >
+                  Open workspace
+                </Button>
+                <Button
+                  mode="text"
+                  icon="file-plus-outline"
+                  onPress={() => router.push(`/pages/classes/class-workspace?id=${classId}`)}
+                  style={stackWorkspaceActions ? styles.blockButton : undefined}
+                >
+                  Add material
+                </Button>
               </View>
-              <Avatar.Icon
-                size={54}
-                icon="book-education-outline"
-                color="#FFFFFF"
-                style={styles.classIcon}
-              />
-            </View>
-
-            <View style={styles.classChips}>
-              <Chip icon="account-group" compact>
-                {students.length} {students.length === 1 ? 'Student' : 'Students'}
-              </Chip>
-              {classData.section ? (
-                <Chip icon="alpha-s-box" compact mode="outlined">
-                  Section {classData.section}
-                </Chip>
-              ) : null}
-            </View>
-
-            <View style={styles.metaGrid}>
-              {metaData.map((item) => (
-                <View key={item.label} style={styles.metaItem}>
-                  <Text variant="labelMedium" style={styles.metaLabel}>
-                    {item.label}
-                  </Text>
-                  <Text variant="bodyLarge" style={styles.metaValue}>
-                    {item.value}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            <Divider style={styles.cardDivider} />
-
-            <View style={styles.classCodeCard}>
-              <View>
-                <Text variant="labelMedium" style={styles.classCodeLabel}>
-                  Class Code
-                </Text>
-                <Text variant="titleMedium" style={styles.classCode}>
-                  {classData.class_code}
-                </Text>
-              </View>
-              <IconButton
-                icon="share-variant"
-                accessibilityLabel="Share class code"
-                onPress={handleShareClassCode}
-                style={styles.copyButton}
-              />
-            </View>
-          </Card.Content>
-        </Card>
-
-        {/* Students List */}
-        <View style={styles.studentsSection}>
-          <View style={styles.sectionHeader}>
-            <Text variant="headlineSmall" style={styles.sectionTitle}>
-              Enrolled Students
-            </Text>
-            <Text variant="bodyMedium" style={styles.studentCount}>
-              {students.length} {students.length === 1 ? 'student' : 'students'}
-            </Text>
-          </View>
-
-          <Card style={styles.studentsCard} mode="elevated" elevation={3}>
-            <Card.Content style={styles.studentsCardContent}>
-              <View style={styles.studentsCardHeader}>
-                <View style={styles.studentsCardHeaderText}>
-                  <Text variant="titleMedium" style={styles.studentsCardTitle}>
-                    Class roster
-                  </Text>
-                  <Text variant="bodySmall" style={styles.studentsCardSubtitle}>
-                    Keep track of everyone enrolled in this class
-                  </Text>
-                </View>
-                <View style={styles.studentsCardActions}>
-                  <Chip icon="account-group" compact mode="outlined">
-                    {students.length} {students.length === 1 ? 'Student' : 'Students'}
-                  </Chip>
-                  <IconButton
-                    icon="refresh"
-                    onPress={handleRefreshRoster}
-                    accessibilityLabel="Refresh roster"
-                    disabled={isLoading}
-                    style={styles.refreshButton}
-                  />
-                </View>
-              </View>
-
-              {isLoading ? (
-                <View style={styles.stateContainer}>
-                  <ActivityIndicator animating size="small" />
-                  <Text variant="bodyMedium" style={styles.stateText}>
-                    Loading roster...
-                  </Text>
-                </View>
-              ) : students.length === 0 ? (
-                <View style={styles.stateContainer}>
-                  <Avatar.Icon
-                    size={56}
-                    icon="account-group-outline"
-                    style={styles.stateIcon}
-                    color={theme.colors.primary}
-                  />
-                  <Text variant="titleMedium" style={styles.emptyTitle}>
-                    No Students Enrolled
-                  </Text>
-                  <Text variant="bodyMedium" style={styles.emptyText}>
-                    Students can join this class using the class code: {classData.class_code}
-                  </Text>
-                </View>
-              ) : (
-                <View style={styles.studentList}>
-                  {students.map((student, index) => (
-                    <View key={student.id}>
-                      <List.Item
-                        title={student.profile?.full_name || 'Unknown Student'}
-                        description={() => (
-                          <View style={styles.studentMeta}>
-                            <Text style={styles.studentDescription}>
-                              Enrolled {formatDate(student.enrolled_at)}
-                            </Text>
-                            <Chip compact mode="flat" style={styles.roleChip}>
-                              {student.profile?.role === 'teacher' ? 'Teacher' : 'Student'}
-                            </Chip>
-                          </View>
-                        )}
-                        left={() => (
-                          <Avatar.Text
-                            size={48}
-                            label={student.profile?.full_name
-                              ?.split(' ')
-                              .map((n) => n[0])
-                              .join('')
-                              .toUpperCase()
-                              .slice(0, 2) || '??'}
-                            style={styles.avatar}
-                          />
-                        )}
-                        right={() => (
-                          <Menu
-                            visible={menuVisible === student.id}
-                            onDismiss={() => setMenuVisible(null)}
-                            anchor={
-                              <IconButton
-                                icon="dots-vertical"
-                                onPress={() => setMenuVisible(student.id)}
-                              />
-                            }
-                            contentStyle={styles.menuContent}>
-                            <Menu.Item
-                              onPress={() => {
-                                setMenuVisible(null);
-                                handleRemoveStudent(
-                                  student.student_id,
-                                  student.profile?.full_name || 'this student'
-                                );
-                              }}
-                              leadingIcon="account-remove"
-                              title="Remove from class"
-                              titleStyle={{ color: MD3Colors.error50 }}
-                            />
-                          </Menu>
-                        )}
-                        titleStyle={styles.studentName}
-                        style={styles.studentListItem}
-                      />
-                      {index < students.length - 1 && <Divider style={styles.studentDivider} />}
-                    </View>
-                  ))}
-                </View>
-              )}
             </Card.Content>
           </Card>
+          
+          {/* Class Info Card */}
+          <Card style={styles.classInfoCard} mode="elevated" elevation={3}>
+            <Card.Content style={styles.classCardContent}>
+              <View style={[styles.classHeader, { backgroundColor: classData.color || theme.colors.primary }]}>
+                <View style={styles.classHeaderText}>
+                  <Text variant="titleLarge" style={styles.className}>
+                    {classData.name}
+                  </Text>
+                  <Text variant="bodyMedium" style={styles.classSubtitle}>
+                    {classData.subject || 'Subject not set'}
+                  </Text>
+                </View>
+                <Avatar.Icon
+                  size={54}
+                  icon="book-education-outline"
+                  color="#FFFFFF"
+                  style={styles.classIcon}
+                />
+              </View>
+
+              <View style={styles.classChips}>
+                <Chip icon="account-group" compact>
+                  {students.length} {students.length === 1 ? 'Student' : 'Students'}
+                </Chip>
+                {classData.section ? (
+                  <Chip icon="alpha-s-box" compact mode="outlined">
+                    Section {classData.section}
+                  </Chip>
+                ) : null}
+              </View>
+
+              <View style={styles.metaGrid}>
+                {metaData.map((item) => (
+                  <View
+                    key={item.label}
+                    style={[
+                      styles.metaItem,
+                      metaColumns === 1
+                        ? styles.metaItemFull
+                        : metaColumns === 2
+                        ? styles.metaItemHalf
+                        : styles.metaItemThird,
+                    ]}>
+                    <Text variant="labelMedium" style={styles.metaLabel}>
+                      {item.label}
+                    </Text>
+                    <Text variant="bodyLarge" style={styles.metaValue}>
+                      {item.value}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              <Divider style={styles.cardDivider} />
+
+              <View style={styles.classCodeCard}>
+                <View>
+                  <Text variant="labelMedium" style={styles.classCodeLabel}>
+                    Class Code
+                  </Text>
+                  <Text variant="titleMedium" style={styles.classCode}>
+                    {classData.class_code}
+                  </Text>
+                </View>
+                <IconButton
+                  icon="share-variant"
+                  accessibilityLabel="Share class code"
+                  onPress={handleShareClassCode}
+                  style={styles.copyButton}
+                />
+              </View>
+            </Card.Content>
+          </Card>
+
+          {/* Students List */}
+          <View style={styles.studentsSection}>
+            <View style={styles.sectionHeader}>
+              <Text variant="headlineSmall" style={styles.sectionTitle}>
+                Enrolled Students
+              </Text>
+              <Text variant="bodyMedium" style={styles.studentCount}>
+                {students.length} {students.length === 1 ? 'student' : 'students'}
+              </Text>
+            </View>
+
+            <Card style={styles.studentsCard} mode="elevated" elevation={3}>
+              <Card.Content style={styles.studentsCardContent}>
+                <View style={[styles.studentsCardHeader, stackWorkspaceActions && styles.studentsCardHeaderStacked]}>
+                  <View style={styles.studentsCardHeaderText}>
+                    <Text variant="titleMedium" style={styles.studentsCardTitle}>
+                      Class roster
+                    </Text>
+                    <Text variant="bodySmall" style={styles.studentsCardSubtitle}>
+                      Keep track of everyone enrolled in this class
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.studentsCardActions,
+                      stackWorkspaceActions && styles.studentsCardActionsStacked,
+                    ]}>
+                    <Chip icon="account-group" compact mode="outlined">
+                      {students.length} {students.length === 1 ? 'Student' : 'Students'}
+                    </Chip>
+                    <IconButton
+                      icon="refresh"
+                      onPress={handleRefreshRoster}
+                      accessibilityLabel="Refresh roster"
+                      disabled={isLoading}
+                      style={styles.refreshButton}
+                    />
+                  </View>
+                </View>
+
+                {isLoading ? (
+                  <View style={styles.stateContainer}>
+                    <ActivityIndicator animating size="small" />
+                    <Text variant="bodyMedium" style={styles.stateText}>
+                      Loading roster...
+                    </Text>
+                  </View>
+                ) : students.length === 0 ? (
+                  <View style={styles.stateContainer}>
+                    <Avatar.Icon
+                      size={56}
+                      icon="account-group-outline"
+                      style={styles.stateIcon}
+                      color={theme.colors.primary}
+                    />
+                    <Text variant="titleMedium" style={styles.emptyTitle}>
+                      No Students Enrolled
+                    </Text>
+                    <Text variant="bodyMedium" style={styles.emptyText}>
+                      Students can join this class using the class code: {classData.class_code}
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={styles.studentList}>
+                    {students.map((student, index) => (
+                      <View key={student.id}>
+                        <List.Item
+                          title={student.profile?.full_name || 'Unknown Student'}
+                          description={() => (
+                            <View style={styles.studentMeta}>
+                              <Text style={styles.studentDescription}>
+                                Enrolled {formatDate(student.enrolled_at)}
+                              </Text>
+                              <Chip compact mode="flat" style={styles.roleChip}>
+                                {student.profile?.role === 'teacher' ? 'Teacher' : 'Student'}
+                              </Chip>
+                            </View>
+                          )}
+                          left={() => (
+                            <Avatar.Text
+                              size={48}
+                              label={student.profile?.full_name
+                                ?.split(' ')
+                                .map((n) => n[0])
+                                .join('')
+                                .toUpperCase()
+                                .slice(0, 2) || '??'}
+                              style={styles.avatar}
+                            />
+                          )}
+                          right={() => (
+                            <Menu
+                              visible={menuVisible === student.id}
+                              onDismiss={() => setMenuVisible(null)}
+                              anchor={
+                                <IconButton
+                                  icon="dots-vertical"
+                                  onPress={() => setMenuVisible(student.id)}
+                                />
+                              }
+                              contentStyle={styles.menuContent}>
+                              <Menu.Item
+                                onPress={() => {
+                                  setMenuVisible(null);
+                                  handleRemoveStudent(
+                                    student.student_id,
+                                    student.profile?.full_name || 'this student'
+                                  );
+                                }}
+                                leadingIcon="account-remove"
+                                title="Remove from class"
+                                titleStyle={{ color: MD3Colors.error50 }}
+                              />
+                            </Menu>
+                          )}
+                          titleStyle={styles.studentName}
+                          style={styles.studentListItem}
+                        />
+                        {index < students.length - 1 && <Divider style={styles.studentDivider} />}
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </Card.Content>
+            </Card>
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -533,8 +567,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
+    paddingVertical: 20,
     paddingBottom: 40,
+    gap: 24,
+    alignItems: 'center',
+  },
+  contentWrapper: {
+    width: '100%',
     gap: 24,
   },
   workspaceCard: {
@@ -548,6 +587,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 12,
+  },
+  workspaceHeaderText: {
+    flex: 1,
   },
   workspaceTitle: {
     fontWeight: '600',
@@ -563,6 +605,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
     flexWrap: 'wrap',
+  },
+  workspaceActionsStacked: {
+    flexDirection: 'column',
+  },
+  blockButton: {
+    flex: 1,
+    alignSelf: 'stretch',
   },
   classInfoCard: {
     borderRadius: 20,
@@ -604,10 +653,18 @@ const styles = StyleSheet.create({
   },
   metaItem: {
     flexGrow: 1,
-    minWidth: '28%',
     padding: 12,
     borderRadius: 14,
     backgroundColor: 'rgba(0,0,0,0.03)',
+  },
+  metaItemFull: {
+    width: '100%',
+  },
+  metaItemHalf: {
+    width: '48%',
+  },
+  metaItemThird: {
+    width: '31%',
   },
   metaLabel: {
     opacity: 0.6,
@@ -668,6 +725,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  studentsCardHeaderStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
   studentsCardHeaderText: {
     flex: 1,
   },
@@ -682,6 +743,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+  },
+  studentsCardActionsStacked: {
+    width: '100%',
+    justifyContent: 'flex-start',
+    gap: 8,
+    flexWrap: 'wrap',
   },
   refreshButton: {
     margin: 0,

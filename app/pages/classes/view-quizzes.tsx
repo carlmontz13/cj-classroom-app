@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase/client';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   ActivityIndicator,
   Appbar,
@@ -41,6 +41,7 @@ export default function ViewQuizzesScreen() {
   const params = useLocalSearchParams<{ classId: string }>();
   const classId = params.classId;
   const theme = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
 
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -49,6 +50,13 @@ export default function ViewQuizzesScreen() {
   const [menuVisible, setMenuVisible] = useState<Record<string, boolean>>({});
   const [updatingQuizId, setUpdatingQuizId] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<'teacher' | 'student' | null>(null);
+  const contentMaxWidth = 1100;
+  const horizontalPadding = windowWidth >= 1280 ? 48 : windowWidth >= 900 ? 32 : 20;
+  const stackStatusRow = windowWidth < 520;
+  const chipLayout = useMemo(() => {
+    if (windowWidth >= 720) return 'row';
+    return 'column';
+  }, [windowWidth]);
 
   const loadQuizzes = useCallback(async () => {
     if (!classId) return;
@@ -250,11 +258,15 @@ export default function ViewQuizzesScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingHorizontal: horizontalPadding },
+        ]}
         refreshControl={
           <RefreshControl refreshing={isRefreshing} onRefresh={loadQuizzes} />
         }
       >
+        <View style={[styles.contentWrapper, { maxWidth: contentMaxWidth }]}>
         {quizzes.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Avatar.Icon icon="file-question-outline" size={80} style={styles.emptyIcon} />
@@ -346,13 +358,17 @@ export default function ViewQuizzesScreen() {
                 )}
               />
               <Card.Content>
-                <View style={styles.quizInfo}>
-                  <Chip icon="file-question" style={styles.infoChip}>
+                  <View style={[styles.quizInfo, chipLayout === 'column' && styles.quizInfoColumn]}>
+                    <Chip icon="file-question" style={[styles.infoChip, chipLayout === 'column' && styles.fullWidthChip]}>
                     {quiz.number_of_questions} Question{quiz.number_of_questions !== 1 ? 's' : ''}
                   </Chip>
                   <Chip
                     icon="star"
-                    style={[styles.infoChip, styles.pointsChip]}
+                      style={[
+                        styles.infoChip,
+                        styles.pointsChip,
+                        chipLayout === 'column' && styles.fullWidthChip,
+                      ]}
                   >
                     {totalPoints(quiz)} Points
                   </Chip>
@@ -360,6 +376,7 @@ export default function ViewQuizzesScreen() {
                     icon="gauge"
                     style={[
                       styles.infoChip,
+                        chipLayout === 'column' && styles.fullWidthChip,
                       { backgroundColor: getDifficultyColor(quiz.difficulty) + '20' },
                     ]}
                     textStyle={{ color: getDifficultyColor(quiz.difficulty) }}
@@ -371,6 +388,7 @@ export default function ViewQuizzesScreen() {
                     style={[
                       styles.infoChip,
                       styles.statusChip,
+                          chipLayout === 'column' && styles.fullWidthChip,
                       { backgroundColor: getStatusColor(quiz.status) + '20' },
                     ]}
                     textStyle={{ color: getStatusColor(quiz.status) }}
@@ -381,7 +399,7 @@ export default function ViewQuizzesScreen() {
                 {/* Only show status toggle to teachers */}
                 {userRole === 'teacher' && (
                   <View style={styles.statusToggleContainer}>
-                    <View style={styles.statusToggleRow}>
+                    <View style={[styles.statusToggleRow, stackStatusRow && styles.statusToggleRowStacked]}>
                       <Text variant="bodyMedium" style={styles.statusLabel}>
                         Status:
                       </Text>
@@ -391,7 +409,7 @@ export default function ViewQuizzesScreen() {
                         disabled={updatingQuizId === quiz.id}
                       />
                       <Text variant="bodySmall" style={styles.statusText}>
-                        {quiz.status === 'open' ? 'Open' : quiz.status === 'closed' ? 'Closed' : 'Draft'}
+                        {getStatusLabel(quiz.status)}
                       </Text>
                     </View>
                   </View>
@@ -425,6 +443,7 @@ export default function ViewQuizzesScreen() {
             </Card>
           ))
         )}
+        </View>
       </ScrollView>
     </View>
   );
@@ -438,9 +457,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
-    gap: 16,
+    paddingVertical: 20,
     paddingBottom: 48,
+    gap: 16,
+    alignItems: 'center',
+  },
+  contentWrapper: {
+    width: '100%',
+    gap: 16,
   },
   loadingContainer: {
     flex: 1,
@@ -485,8 +509,15 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 12,
   },
+  quizInfoColumn: {
+    flexDirection: 'column',
+  },
   infoChip: {
     backgroundColor: '#E3F2FD',
+  },
+  fullWidthChip: {
+    width: '100%',
+    justifyContent: 'flex-start',
   },
   pointsChip: {
     backgroundColor: '#FFF9C4',
@@ -534,6 +565,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  statusToggleRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 8,
   },
   statusLabel: {
     fontWeight: '600',

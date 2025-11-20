@@ -8,6 +8,7 @@ import {
   ScrollView,
   Share,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -84,6 +85,7 @@ export default function StudentClassManagementScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const classId = params.id;
   const theme = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
 
   const [classData, setClassData] = useState<ClassRecord | null>(null);
   const [teacherProfile, setTeacherProfile] = useState<ProfileRecord | null>(null);
@@ -97,6 +99,8 @@ export default function StudentClassManagementScreen() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [selectedMaterial, setSelectedMaterial] = useState<ClassMaterial | null>(null);
   const [materialModalVisible, setMaterialModalVisible] = useState(false);
+  const contentMaxWidth = 1100;
+  const horizontalPadding = windowWidth >= 1280 ? 48 : windowWidth >= 900 ? 32 : 20;
 
   const loadStudentContext = useCallback(async () => {
     if (!classId) return;
@@ -470,8 +474,12 @@ export default function StudentClassManagementScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingHorizontal: horizontalPadding },
+        ]}
         showsVerticalScrollIndicator={false}>
+        <View style={[styles.contentWrapper, { maxWidth: contentMaxWidth }]}>
         <Card style={styles.heroCard} mode="elevated" elevation={3}>
           <Card.Content style={styles.heroContent}>
             <View style={[styles.heroHeader, { backgroundColor: classData.color || theme.colors.primary }]}>
@@ -799,6 +807,7 @@ export default function StudentClassManagementScreen() {
             </View>
           </Card.Content>
         </Card>
+        </View>
       </ScrollView>
 
       <Portal>
@@ -1102,8 +1111,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
+    paddingVertical: 20,
     paddingBottom: 40,
+    gap: 20,
+    alignItems: 'center',
+  },
+  contentWrapper: {
+    width: '100%',
     gap: 20,
   },
   heroCard: {

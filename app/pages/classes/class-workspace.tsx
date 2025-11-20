@@ -2,7 +2,7 @@ import { OllamaModelSummary, ollamaService, QuizGenerationResult } from '@/lib/o
 import { supabase } from '@/lib/supabase/client';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   ActivityIndicator,
   Appbar,
@@ -79,6 +79,7 @@ export default function ClassWorkspaceScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const classId = params.id;
   const theme = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
 
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -95,6 +96,12 @@ export default function ClassWorkspaceScreen() {
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
   const [modelMenuVisible, setModelMenuVisible] = useState(false);
   const [expandedMaterials, setExpandedMaterials] = useState<Set<string>>(new Set());
+
+  const contentMaxWidth = 1200;
+  const horizontalPadding = windowWidth >= 1280 ? 48 : windowWidth >= 1000 ? 36 : windowWidth >= 720 ? 24 : 16;
+  const stackAnalyticsRows = windowWidth < 720;
+  const stackQuizzesActions = windowWidth < 560;
+  const stackMaterialHeader = windowWidth < 540;
 
   const loadWorkspaceData = useCallback(async () => {
     if (!classId) return;
@@ -483,75 +490,77 @@ export default function ClassWorkspaceScreen() {
   };
 
 const renderOllamaStatus = () => (
-    <View style={styles.ollamaWrapper}>
-      <View style={styles.ollamaHeader}>
-        <View>
-          <Text variant="titleMedium">AI Service</Text>
-          <Text variant="bodySmall" style={styles.ollamaSubtitle}>
-            {ollamaService.baseUrl}
-          </Text>
+    <Card style={styles.ollamaCard} mode="elevated">
+      <Card.Content style={styles.ollamaContent}>
+        <View style={styles.ollamaHeader}>
+          <View>
+            <Text variant="titleMedium">AI Service</Text>
+            <Text variant="bodySmall" style={styles.ollamaSubtitle}>
+              {ollamaService.baseUrl}
+            </Text>
+          </View>
+          <View style={styles.ollamaActions}>
+            <Chip compact icon="robot-happy">
+              {selectedModel || 'No model'}
+            </Chip>
+            <IconButton icon="refresh" onPress={loadOllamaModels} disabled={isLoadingModels} />
+          </View>
         </View>
-        <View style={styles.ollamaActions}>
-          <Chip compact icon="robot-happy">
-            {selectedModel || 'No model'}
-          </Chip>
-          <IconButton icon="refresh" onPress={loadOllamaModels} disabled={isLoadingModels} />
-        </View>
-      </View>
-      {isLoadingModels ? (
-        <View style={styles.ollamaState}>
-          <ActivityIndicator animating />
-          <Text variant="bodyMedium" style={styles.ollamaStateText}>
-            Detecting local LLMs...
-          </Text>
-        </View>
-      ) : ollamaError ? (
-        <View style={styles.ollamaState}>
-          <Avatar.Icon icon="alert" size={48} style={styles.ollamaStateIcon} />
-          <Text variant="bodyMedium" style={styles.ollamaStateText}>
-            {ollamaError}
-          </Text>
-        </View>
-      ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modelScroller}>
-          {ollamaModels.map((model) => (
-            <Card
-              key={model.name}
-              style={[
-                styles.modelCard,
-                selectedModel === model.name ? styles.modelCardActive : undefined,
-              ]}
-              onTouchEnd={() => setSelectedModel(model.name)}
-            >
-              <Card.Content>
-                <View style={styles.modelCardHeader}>
-                  <Avatar.Icon size={32} icon="robot-excited" style={styles.modelCardAvatar} />
-                  <Text variant="titleSmall">{model.name}</Text>
-                </View>
-                <Text variant="bodySmall" style={styles.modelMeta}>
-                  {model.parameterSize || 'unknown params'}
+        {isLoadingModels ? (
+          <View style={styles.ollamaState}>
+            <ActivityIndicator animating />
+            <Text variant="bodyMedium" style={styles.ollamaStateText}>
+              Detecting local LLMs...
+            </Text>
+          </View>
+        ) : ollamaError ? (
+          <View style={styles.ollamaState}>
+            <Avatar.Icon icon="alert" size={48} style={styles.ollamaStateIcon} />
+            <Text variant="bodyMedium" style={styles.ollamaStateText}>
+              {ollamaError}
+            </Text>
+          </View>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modelScroller}>
+            {ollamaModels.map((model) => (
+              <Card
+                key={model.name}
+                style={[
+                  styles.modelCard,
+                  selectedModel === model.name ? styles.modelCardActive : undefined,
+                ]}
+                onTouchEnd={() => setSelectedModel(model.name)}
+              >
+                <Card.Content>
+                  <View style={styles.modelCardHeader}>
+                    <Avatar.Icon size={32} icon="robot-excited" style={styles.modelCardAvatar} />
+                    <Text variant="titleSmall">{model.name}</Text>
+                  </View>
+                  <Text variant="bodySmall" style={styles.modelMeta}>
+                    {model.parameterSize || 'unknown params'}
+                  </Text>
+                  <Text variant="bodySmall" style={styles.modelMeta}>
+                    {model.quantizationLevel || 'quantization ?'}
+                  </Text>
+                </Card.Content>
+              </Card>
+            ))}
+            {ollamaModels.length === 0 && (
+              <View style={styles.ollamaState}>
+                <Text variant="bodyMedium" style={styles.ollamaStateText}>
+                  No models yet. Install one with `ollama pull llama3.2`.
                 </Text>
-                <Text variant="bodySmall" style={styles.modelMeta}>
-                  {model.quantizationLevel || 'quantization ?'}
-                </Text>
-              </Card.Content>
-            </Card>
-          ))}
-          {ollamaModels.length === 0 && (
-            <View style={styles.ollamaState}>
-              <Text variant="bodyMedium" style={styles.ollamaStateText}>
-                No models yet. Install one with `ollama pull llama3.2`.
-              </Text>
-            </View>
-          )}
-        </ScrollView>
-      )}
-    </View>
+              </View>
+            )}
+          </ScrollView>
+        )}
+      </Card.Content>
+    </Card>
   );
 
   const renderAnalyticsGrid = () => (
     <View style={styles.analyticsWrapper}>
-      <View style={styles.analyticsRow}>
+      <View style={[styles.analyticsRow, stackAnalyticsRows && styles.analyticsRowStacked]}>
         <Card style={styles.analyticsCard} mode="contained">
           <Card.Content>
             <Text variant="labelSmall" style={styles.analyticsLabel}>Total materials</Text>
@@ -567,7 +576,7 @@ const renderOllamaStatus = () => (
           </Card.Content>
         </Card>
       </View>
-      <View style={styles.analyticsRow}>
+      <View style={[styles.analyticsRow, stackAnalyticsRows && styles.analyticsRowStacked]}>
         <Card style={styles.analyticsCard} mode="contained">
           <Card.Content>
             <Text variant="labelSmall" style={styles.analyticsLabel}>Avg. duration</Text>
@@ -745,14 +754,17 @@ const renderLessonPlan = (content?: string | null) => {
         left={(props) => <Avatar.Icon {...props} icon="file-question" style={styles.cardIcon} />}
       />
       <Card.Content>
-        <View style={styles.quizzesActions}>
+        <View style={[styles.quizzesActions, stackQuizzesActions && styles.quizzesActionsStacked]}>
           <Button
             mode="contained"
             icon="file-question"
             onPress={() => {
               router.push(`/pages/classes/view-quizzes?classId=${classId}`);
             }}
-            style={styles.viewQuizzesButton}
+            style={[
+              styles.viewQuizzesButton,
+              stackQuizzesActions && styles.fullWidthButton,
+            ]}
           >
             View All Quizzes
           </Button>
@@ -762,7 +774,10 @@ const renderLessonPlan = (content?: string | null) => {
             onPress={() => {
               router.push(`/pages/classes/quiz-analysis?classId=${classId}`);
             }}
-            style={styles.viewQuizzesButton}
+            style={[
+              styles.viewQuizzesButton,
+              stackQuizzesActions && styles.fullWidthButton,
+            ]}
           >
             View Analysis
           </Button>
@@ -813,8 +828,8 @@ const renderLessonPlan = (content?: string | null) => {
             return (
               <Card key={material.id} style={styles.materialCard} mode="contained">
                 <Card.Content>
-                  <View style={styles.materialHeader}>
-                    <View style={styles.materialHeaderContent}>
+                  <View style={[styles.materialHeader, stackMaterialHeader && styles.materialHeaderStacked]}>
+                    <View style={[styles.materialHeaderContent, stackMaterialHeader && styles.materialHeaderContentStacked]}>
                       <IconButton
                         icon={isExpanded ? 'chevron-down' : 'chevron-right'}
                         size={24}
@@ -822,7 +837,13 @@ const renderLessonPlan = (content?: string | null) => {
                         style={styles.expandButton}
                       />
                       <View style={styles.materialTitleContainer}>
-                        <Text variant="titleMedium">{material.title}</Text>
+                        <Text
+                          variant="titleMedium"
+                          style={styles.materialTitle}
+                          numberOfLines={2}
+                          ellipsizeMode="tail">
+                          {material.title}
+                        </Text>
                         <View style={styles.materialMetaRow}>
                           {material.duration_minutes ? (
                             <Chip compact icon="timer-sand" mode="outlined" style={styles.materialChip}>
@@ -847,7 +868,7 @@ const renderLessonPlan = (content?: string | null) => {
                         </View>
                       </View>
                     </View>
-                    <View style={styles.materialActions}>
+                    <View style={[styles.materialActions, stackMaterialHeader && styles.materialActionsStacked]}>
                       {material.status === 'published' && (
                         <IconButton
                           icon="help-circle"
@@ -952,14 +973,19 @@ const renderLessonPlan = (content?: string | null) => {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingHorizontal: horizontalPadding },
+        ]}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={loadWorkspaceData} />}
         showsVerticalScrollIndicator={false}
       >
-        {renderOllamaStatus()}
-        {renderAnalyticsGrid()}
-        {renderQuizzesCard()}
-        {renderMaterialsCard()}
+        <View style={[styles.contentWrapper, { maxWidth: contentMaxWidth }]}>
+          
+          {renderAnalyticsGrid()}
+          {renderQuizzesCard()}
+          {renderMaterialsCard()}
+        </View>
       </ScrollView>
 
       <Portal>
@@ -1094,9 +1120,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
-    gap: 16,
+    paddingVertical: 16,
     paddingBottom: 48,
+    gap: 16,
+    alignItems: 'center',
+  },
+  contentWrapper: {
+    width: '100%',
+    gap: 16,
   },
   card: {
     borderRadius: 16,
@@ -1138,6 +1169,9 @@ const styles = StyleSheet.create({
   analyticsRow: {
     flexDirection: 'row',
     gap: 12,
+  },
+  analyticsRowStacked: {
+    flexDirection: 'column',
   },
   analyticsCard: {
     flex: 1,
@@ -1183,14 +1217,25 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 12,
   },
+  materialHeaderStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
   materialHeaderContent: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     flex: 1,
     gap: 4,
   },
+  materialHeaderContentStacked: {
+    width: '100%',
+  },
   materialTitleContainer: {
     flex: 1,
+  },
+  materialTitle: {
+    fontWeight: '600',
+    flexShrink: 1,
   },
   expandButton: {
     margin: 0,
@@ -1214,6 +1259,11 @@ const styles = StyleSheet.create({
   materialActions: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  materialActionsStacked: {
+    marginTop: 8,
+    justifyContent: 'flex-start',
+    flexWrap: 'wrap',
   },
   materialDescription: {
     marginTop: 8,
@@ -1395,11 +1445,14 @@ const styles = StyleSheet.create({
   ollamaStateIcon: {
     backgroundColor: 'rgba(0,0,0,0.05)',
   },
-  ollamaWrapper: {
-    padding: 16,
-    borderRadius: 18,
+  ollamaCard: {
+    borderRadius: 20,
+  },
+  ollamaContent: {
+    paddingVertical: 20,
+    gap: 16,
     backgroundColor: 'rgba(11, 87, 208, 0.06)',
-    gap: 12,
+    borderRadius: 18,
   },
   ollamaHeader: {
     flexDirection: 'row',
@@ -1454,9 +1507,15 @@ const styles = StyleSheet.create({
     gap: 8,
     flexWrap: 'wrap',
   },
+  quizzesActionsStacked: {
+    flexDirection: 'column',
+  },
   viewQuizzesButton: {
     flex: 1,
     minWidth: 140,
+  },
+  fullWidthButton: {
+    width: '100%',
   },
   cardIcon: {
     backgroundColor: '#0B57D0',

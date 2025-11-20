@@ -1,7 +1,8 @@
 import { supabase } from '@/lib/supabase/client';
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Dimensions, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { DimensionValue } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import {
   Appbar,
   Avatar,
@@ -47,6 +48,7 @@ interface ClassCardProps {
   onDelete: (id: string, name: string) => void;
   theme: any;
   userRole?: 'teacher' | 'student' | null;
+  cardWidth?: DimensionValue;
 }
 
 interface UserProfileInfo {
@@ -56,7 +58,7 @@ interface UserProfileInfo {
   joinedAt?: string | null;
 }
 
-const ClassCard: React.FC<ClassCardProps> = ({ classItem, onPress, onEdit, onDelete, theme, userRole }) => {
+const ClassCard: React.FC<ClassCardProps> = ({ classItem, onPress, onEdit, onDelete, theme, userRole, cardWidth }) => {
   const [menuVisible, setMenuVisible] = useState(false);
   const isTeacher = userRole === 'teacher';
 
@@ -64,7 +66,7 @@ const ClassCard: React.FC<ClassCardProps> = ({ classItem, onPress, onEdit, onDel
     <TouchableOpacity
       activeOpacity={0.95}
       onPress={onPress}
-      style={styles.classCardContainer}>
+      style={[styles.classCardContainer, cardWidth ? { width: cardWidth } : null]}>
       <Card style={styles.classCard} mode="elevated" elevation={2}>
         <View style={[styles.classHeader, { backgroundColor: classItem.color }]}>
           <View style={styles.classHeaderOverlay} />
@@ -196,6 +198,7 @@ const ClassCard: React.FC<ClassCardProps> = ({ classItem, onPress, onEdit, onDel
 
 export default function DashboardScreen() {
   const theme = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const [menuVisible, setMenuVisible] = useState(false);
   const [userRole, setUserRole] = useState<'teacher' | 'student' | null>(null);
   const [isLoadingRole, setIsLoadingRole] = useState(true);
@@ -205,6 +208,21 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [upcomingQuizzes, setUpcomingQuizzes] = useState<UpcomingQuiz[]>([]);
   const [isLoadingQuizzes, setIsLoadingQuizzes] = useState(false);
+
+  const contentMaxWidth = 1240;
+  const contentHorizontalPadding = windowWidth >= 1280 ? 48 : windowWidth >= 900 ? 32 : 20;
+  const columnCount = useMemo(() => {
+    if (windowWidth >= 1280) return 4;
+    if (windowWidth >= 1024) return 3;
+    if (windowWidth >= 720) return 2;
+    return 1;
+  }, [windowWidth]);
+  const gridGap = 16;
+  const boundedWidth = Math.min(windowWidth, contentMaxWidth);
+  const gridWidth = Math.max(boundedWidth - contentHorizontalPadding * 2, 0);
+  const computedCardWidth =
+    columnCount === 1 ? gridWidth : Math.max(260, (gridWidth - gridGap * (columnCount - 1)) / columnCount);
+  const classCardWidth: DimensionValue = columnCount === 1 ? '100%' : computedCardWidth;
 
   useEffect(() => {
     loadUserRole();
@@ -634,7 +652,12 @@ export default function DashboardScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingHorizontal: contentHorizontalPadding,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -652,203 +675,206 @@ export default function DashboardScreen() {
           />
         }>
         
-        {/* Profile Card */}
-        {!isLoadingRole && userProfile && (
-          <Card style={styles.profileCard} mode="elevated" elevation={3}>
-            <Card.Content style={styles.profileCardContentWrapper}>
-              <View
-                style={[
-                  styles.profileSurface,
-                  { backgroundColor: roleSurfaceColor, borderColor: roleSurfaceTint },
-                ]}>
-                <View style={styles.profileCardContent}>
-                  {userProfile.avatarUrl ? (
-                    <Avatar.Image
-                      size={70}
-                      source={{ uri: userProfile.avatarUrl }}
-                      style={[styles.profileAvatar, { backgroundColor: roleThemeTokens.chipBg }]}
-                    />
-                  ) : (
-                    <Avatar.Text
-                      size={70}
-                      label={getInitials(userProfile.fullName)}
-                      style={[styles.profileAvatar, { backgroundColor: roleThemeTokens.chipBg }]}
-                    />
-                  )}
-                  <View style={styles.profileDetails}>
-                    <Text variant="titleLarge" style={[styles.profileName, { color: roleThemeTokens.text }]}>
-                      {userProfile.fullName}
-                    </Text>
-                    <Text variant="bodyMedium" style={[styles.profileEmail, { color: roleThemeTokens.subtleText }]}>
-                      {userProfile.email}
-                    </Text>
-                    {userRole && (
-                      <Chip
-                        icon={userRole === 'teacher' ? 'account-tie' : 'school-outline'}
-                        compact
-                        selectedColor={roleThemeTokens.chipText}
-                        style={[styles.roleChip, { backgroundColor: roleThemeTokens.chipBg }]}
-                        textStyle={[styles.roleChipText, { color: roleThemeTokens.chipText }]}>
-                        {userRole === 'teacher' ? 'Teacher' : 'Student'}
-                      </Chip>
+        <View style={[styles.contentWrapper, { maxWidth: contentMaxWidth }]}>
+          {/* Profile Card */}
+          {!isLoadingRole && userProfile && (
+            <Card style={styles.profileCard} mode="elevated" elevation={3}>
+              <Card.Content style={styles.profileCardContentWrapper}>
+                <View
+                  style={[
+                    styles.profileSurface,
+                    { backgroundColor: roleSurfaceColor, borderColor: roleSurfaceTint },
+                  ]}>
+                  <View style={styles.profileCardContent}>
+                    {userProfile.avatarUrl ? (
+                      <Avatar.Image
+                        size={70}
+                        source={{ uri: userProfile.avatarUrl }}
+                        style={[styles.profileAvatar, { backgroundColor: roleThemeTokens.chipBg }]}
+                      />
+                    ) : (
+                      <Avatar.Text
+                        size={70}
+                        label={getInitials(userProfile.fullName)}
+                        style={[styles.profileAvatar, { backgroundColor: roleThemeTokens.chipBg }]}
+                      />
                     )}
-                  </View>
-                </View>
-                <View style={[styles.profileMetaRow, { borderTopColor: roleSurfaceTint }]}>
-                  <View style={styles.profileMetaItem}>
-                    <Text
-                      variant="labelSmall"
-                      style={[styles.profileMetaLabel, { color: roleThemeTokens.metaLabel }]}>
-                      Email
-                    </Text>
-                    <Text
-                      variant="bodyMedium"
-                      style={[styles.profileMetaValue, { color: roleThemeTokens.text }]}>
-                      {userProfile.email}
-                    </Text>
-                  </View>
-                  <View style={styles.profileMetaItem}>
-                    <Text
-                      variant="labelSmall"
-                      style={[styles.profileMetaLabel, { color: roleThemeTokens.metaLabel }]}>
-                      Member Since
-                    </Text>
-                    <Text
-                      variant="bodyMedium"
-                      style={[styles.profileMetaValue, { color: roleThemeTokens.text }]}>
-                      {formatDate(userProfile.joinedAt)}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            </Card.Content>
-          </Card>
-        )}
-
-        {/* To-do Section - Only for Students */}
-        {userRole === 'student' && !isLoadingQuizzes && upcomingQuizzes.length > 0 && (
-          <View style={styles.todoSection}>
-            <View style={styles.sectionHeader}>
-              <Text variant="headlineSmall" style={styles.sectionTitle}>
-                Upcoming Quizzes
-              </Text>
-            </View>
-            <Card style={styles.todoCard} mode="elevated" elevation={2}>
-              {upcomingQuizzes.map((quiz, index) => (
-                <TouchableOpacity
-                  key={quiz.id}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    router.push(`/pages/classes/quiz-detail?id=${quiz.quizId}&classId=${quiz.classId}`);
-                  }}>
-                  <View>
-                    <List.Item
-                      title={quiz.title}
-                      description={`${quiz.class} • ${quiz.dueDate}`}
-                      titleStyle={styles.todoTitle}
-                      descriptionStyle={styles.todoDescription}
-                      style={styles.todoItem}
-                      left={(props) => (
-                        <View style={styles.todoIconContainer}>
-                          <List.Icon
-                            {...props}
-                            icon="clipboard-check"
-                            color={quiz.priority === 'high' ? MD3Colors.error50 : MD3Colors.tertiary50}
-                          />
-                        </View>
-                      )}
-                      right={(props) => (
+                    <View style={styles.profileDetails}>
+                      <Text variant="titleLarge" style={[styles.profileName, { color: roleThemeTokens.text }]}>
+                        {userProfile.fullName}
+                      </Text>
+                      <Text variant="bodyMedium" style={[styles.profileEmail, { color: roleThemeTokens.subtleText }]}>
+                        {userProfile.email}
+                      </Text>
+                      {userRole && (
                         <Chip
-                          mode="flat"
+                          icon={userRole === 'teacher' ? 'account-tie' : 'school-outline'}
                           compact
-                          style={[
-                            styles.priorityChip,
-                            {
-                              backgroundColor:
-                                quiz.priority === 'high'
-                                  ? MD3Colors.error20
-                                  : quiz.priority === 'medium'
-                                  ? MD3Colors.tertiary20
-                                  : MD3Colors.primary20,
-                            },
-                          ]}
-                          textStyle={[
-                            styles.priorityChipText,
-                            {
-                              color:
-                                quiz.priority === 'high'
-                                  ? MD3Colors.error80
-                                  : quiz.priority === 'medium'
-                                  ? MD3Colors.tertiary80
-                                  : MD3Colors.primary80,
-                            },
-                          ]}>
-                          {quiz.priority === 'high' ? 'High' : quiz.priority === 'medium' ? 'Medium' : 'Low'}
+                          selectedColor={roleThemeTokens.chipText}
+                          style={[styles.roleChip, { backgroundColor: roleThemeTokens.chipBg }]}
+                          textStyle={[styles.roleChipText, { color: roleThemeTokens.chipText }]}>
+                          {userRole === 'teacher' ? 'Teacher' : 'Student'}
                         </Chip>
                       )}
-                      titleNumberOfLines={2}
-                      descriptionNumberOfLines={2}
-                    />
-                    {index < upcomingQuizzes.length - 1 && <Divider style={styles.todoDivider} />}
+                    </View>
                   </View>
-                </TouchableOpacity>
-              ))}
-            </Card>
-          </View>
-        )}
-
-        {/* Classes Section */}
-        <View style={styles.classesSection}>
-          <View style={styles.sectionHeader}>
-            <Text variant="headlineSmall" style={styles.sectionTitle}>
-              Your Classes
-            </Text>
-          </View>
-          {isLoadingClasses ? (
-            <View style={styles.loadingContainer}>
-              <Text>Loading classes...</Text>
-            </View>
-          ) : classes.length === 0 ? (
-            <Card style={styles.emptyCard} mode="elevated" elevation={1}>
-              <Card.Content style={styles.emptyContent}>
-                <Text variant="titleMedium" style={styles.emptyTitle}>
-                  {userRole === 'teacher'
-                    ? 'No classes yet'
-                    : 'Not enrolled in any classes'}
-                </Text>
-                <Text variant="bodyMedium" style={styles.emptyText}>
-                  {userRole === 'teacher'
-                    ? 'Create your first class to get started'
-                    : 'Join a class using a class code from your teacher'}
-                </Text>
+                  <View style={[styles.profileMetaRow, { borderTopColor: roleSurfaceTint }]}>
+                    <View style={styles.profileMetaItem}>
+                      <Text
+                        variant="labelSmall"
+                        style={[styles.profileMetaLabel, { color: roleThemeTokens.metaLabel }]}>
+                        Email
+                      </Text>
+                      <Text
+                        variant="bodyMedium"
+                        style={[styles.profileMetaValue, { color: roleThemeTokens.text }]}>
+                        {userProfile.email}
+                      </Text>
+                    </View>
+                    <View style={styles.profileMetaItem}>
+                      <Text
+                        variant="labelSmall"
+                        style={[styles.profileMetaLabel, { color: roleThemeTokens.metaLabel }]}>
+                        Member Since
+                      </Text>
+                      <Text
+                        variant="bodyMedium"
+                        style={[styles.profileMetaValue, { color: roleThemeTokens.text }]}>
+                        {formatDate(userProfile.joinedAt)}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
               </Card.Content>
             </Card>
-          ) : (
-            <View style={styles.classesGrid}>
-              {classes.map((classItem) => (
-                <ClassCard
-                  key={classItem.id}
-                  classItem={{
-                    id: classItem.id,
-                    name: classItem.name,
-                    teacher: classItem.teacher_name,
-                    section: classItem.section,
-                    subject: classItem.subject,
-                    room: classItem.room,
-                    classCode: classItem.class_code,
-                    color: classItem.color,
-                    studentCount: 0, // TODO: Load actual count
-                    upcomingAssignments: 0, // TODO: Load actual count
-                  }}
-                  onPress={() => handleClassPress(classItem.id)}
-                  onEdit={(id) => router.push(`/pages/classes/class-form?id=${id}`)}
-                  onDelete={handleDeleteClass}
-                  theme={theme}
-                  userRole={userRole}
-                />
-              ))}
+          )}
+
+          {/* To-do Section - Only for Students */}
+          {userRole === 'student' && !isLoadingQuizzes && upcomingQuizzes.length > 0 && (
+            <View style={styles.todoSection}>
+              <View style={styles.sectionHeader}>
+                <Text variant="headlineSmall" style={styles.sectionTitle}>
+                  Upcoming Quizzes
+                </Text>
+              </View>
+              <Card style={styles.todoCard} mode="elevated" elevation={2}>
+                {upcomingQuizzes.map((quiz, index) => (
+                  <TouchableOpacity
+                    key={quiz.id}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      router.push(`/pages/classes/quiz-detail?id=${quiz.quizId}&classId=${quiz.classId}`);
+                    }}>
+                    <View>
+                      <List.Item
+                        title={quiz.title}
+                        description={`${quiz.class} • ${quiz.dueDate}`}
+                        titleStyle={styles.todoTitle}
+                        descriptionStyle={styles.todoDescription}
+                        style={styles.todoItem}
+                        left={(props) => (
+                          <View style={styles.todoIconContainer}>
+                            <List.Icon
+                              {...props}
+                              icon="clipboard-check"
+                              color={quiz.priority === 'high' ? MD3Colors.error50 : MD3Colors.tertiary50}
+                            />
+                          </View>
+                        )}
+                        right={(props) => (
+                          <Chip
+                            mode="flat"
+                            compact
+                            style={[
+                              styles.priorityChip,
+                              {
+                                backgroundColor:
+                                  quiz.priority === 'high'
+                                    ? MD3Colors.error20
+                                    : quiz.priority === 'medium'
+                                    ? MD3Colors.tertiary20
+                                    : MD3Colors.primary20,
+                              },
+                            ]}
+                            textStyle={[
+                              styles.priorityChipText,
+                              {
+                                color:
+                                  quiz.priority === 'high'
+                                    ? MD3Colors.error80
+                                    : quiz.priority === 'medium'
+                                    ? MD3Colors.tertiary80
+                                    : MD3Colors.primary80,
+                              },
+                            ]}>
+                            {quiz.priority === 'high' ? 'High' : quiz.priority === 'medium' ? 'Medium' : 'Low'}
+                          </Chip>
+                        )}
+                        titleNumberOfLines={2}
+                        descriptionNumberOfLines={2}
+                      />
+                      {index < upcomingQuizzes.length - 1 && <Divider style={styles.todoDivider} />}
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </Card>
             </View>
           )}
+
+          {/* Classes Section */}
+          <View style={styles.classesSection}>
+            <View style={styles.sectionHeader}>
+              <Text variant="headlineSmall" style={styles.sectionTitle}>
+                Your Classes
+              </Text>
+            </View>
+            {isLoadingClasses ? (
+              <View style={styles.loadingContainer}>
+                <Text>Loading classes...</Text>
+              </View>
+            ) : classes.length === 0 ? (
+              <Card style={styles.emptyCard} mode="elevated" elevation={1}>
+                <Card.Content style={styles.emptyContent}>
+                  <Text variant="titleMedium" style={styles.emptyTitle}>
+                    {userRole === 'teacher'
+                      ? 'No classes yet'
+                      : 'Not enrolled in any classes'}
+                  </Text>
+                  <Text variant="bodyMedium" style={styles.emptyText}>
+                    {userRole === 'teacher'
+                      ? 'Create your first class to get started'
+                      : 'Join a class using a class code from your teacher'}
+                  </Text>
+                </Card.Content>
+              </Card>
+            ) : (
+              <View style={styles.classesGrid}>
+                {classes.map((classItem) => (
+                  <ClassCard
+                    key={classItem.id}
+                    classItem={{
+                      id: classItem.id,
+                      name: classItem.name,
+                      teacher: classItem.teacher_name,
+                      section: classItem.section,
+                      subject: classItem.subject,
+                      room: classItem.room,
+                      classCode: classItem.class_code,
+                      color: classItem.color,
+                      studentCount: 0, // TODO: Load actual count
+                      upcomingAssignments: 0, // TODO: Load actual count
+                    }}
+                    onPress={() => handleClassPress(classItem.id)}
+                    onEdit={(id) => router.push(`/pages/classes/class-form?id=${id}`)}
+                    onDelete={handleDeleteClass}
+                    theme={theme}
+                    userRole={userRole}
+                    cardWidth={classCardWidth}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
         </View>
       </ScrollView>
 
@@ -874,9 +900,6 @@ export default function DashboardScreen() {
   );
 }
 
-const { width } = Dimensions.get('window');
-const cardWidth = (width - 56) / 2; // 2 columns: (20px padding * 2) + (16px gap) = 56px
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -898,8 +921,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
+    paddingVertical: 20,
     paddingBottom: 100,
+    alignItems: 'center',
+  },
+  contentWrapper: {
+    width: '100%',
     gap: 28,
   },
   profileCard: {
@@ -1012,11 +1039,12 @@ const styles = StyleSheet.create({
   classesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    width: '100%',
     gap: 16,
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
   },
   classCardContainer: {
-    width: cardWidth,
+    flexGrow: 1,
   },
   classCard: {
     borderRadius: 20,

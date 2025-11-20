@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase/client';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   ActivityIndicator,
   Appbar,
@@ -53,12 +53,16 @@ export default function QuizAnalysisScreen() {
   const quizId = params.quizId;
   const classId = params.classId;
   const theme = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
 
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [submissions, setSubmissions] = useState<QuizSubmission[]>([]);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [viewMode, setViewMode] = useState<'quiz' | 'class'>('quiz');
+  const contentMaxWidth = 1100;
+  const horizontalPadding = windowWidth >= 1280 ? 48 : windowWidth >= 900 ? 32 : 20;
+  const statsPerRow = windowWidth >= 960 ? 4 : windowWidth >= 720 ? 2 : 1;
 
   const loadData = useCallback(async () => {
     if (!classId) return;
@@ -299,7 +303,7 @@ export default function QuizAnalysisScreen() {
           />
           <Card.Content>
             <View style={styles.statsGrid}>
-              <View style={styles.statCard}>
+              <View style={[styles.statCard, statsPerRow <= 2 && styles.statCardHalf, statsPerRow === 1 && styles.statCardFull]}>
                 <Text variant="labelSmall" style={styles.statLabel}>
                   Total Submissions
                 </Text>
@@ -307,7 +311,7 @@ export default function QuizAnalysisScreen() {
                   {statistics.totalSubmissions}
                 </Text>
               </View>
-              <View style={styles.statCard}>
+              <View style={[styles.statCard, statsPerRow <= 2 && styles.statCardHalf, statsPerRow === 1 && styles.statCardFull]}>
                 <Text variant="labelSmall" style={styles.statLabel}>
                   Average Score
                 </Text>
@@ -315,7 +319,7 @@ export default function QuizAnalysisScreen() {
                   {statistics.averagePercentage.toFixed(1)}%
                 </Text>
               </View>
-              <View style={styles.statCard}>
+              <View style={[styles.statCard, statsPerRow <= 2 && styles.statCardHalf, statsPerRow === 1 && styles.statCardFull]}>
                 <Text variant="labelSmall" style={styles.statLabel}>
                   Highest Score
                 </Text>
@@ -323,7 +327,7 @@ export default function QuizAnalysisScreen() {
                   {statistics.highestScore.toFixed(1)}
                 </Text>
               </View>
-              <View style={styles.statCard}>
+              <View style={[styles.statCard, statsPerRow <= 2 && styles.statCardHalf, statsPerRow === 1 && styles.statCardFull]}>
                 <Text variant="labelSmall" style={styles.statLabel}>
                   Lowest Score
                 </Text>
@@ -684,10 +688,15 @@ export default function QuizAnalysisScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingHorizontal: horizontalPadding },
+        ]}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={loadData} />}
       >
-        {viewMode === 'quiz' ? renderQuizAnalysis() : renderClassAnalysis()}
+        <View style={[styles.contentWrapper, { maxWidth: contentMaxWidth }]}>
+          {viewMode === 'quiz' ? renderQuizAnalysis() : renderClassAnalysis()}
+        </View>
       </ScrollView>
     </View>
   );
@@ -701,9 +710,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
-    gap: 16,
+    paddingVertical: 16,
     paddingBottom: 48,
+    gap: 16,
+    alignItems: 'center',
+  },
+  contentWrapper: {
+    width: '100%',
+    gap: 16,
   },
   loadingContainer: {
     flex: 1,
@@ -732,11 +746,17 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    minWidth: '45%',
+    minWidth: 160,
     padding: 12,
     backgroundColor: '#fff',
     borderRadius: 12,
     alignItems: 'center',
+  },
+  statCardHalf: {
+    minWidth: '48%',
+  },
+  statCardFull: {
+    width: '100%',
   },
   statLabel: {
     textTransform: 'uppercase',

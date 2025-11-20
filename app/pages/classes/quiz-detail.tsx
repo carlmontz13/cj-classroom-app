@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase/client';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import {
   ActivityIndicator,
   Appbar,
@@ -55,6 +55,7 @@ export default function QuizDetailScreen() {
   const quizId = params.id;
   const classId = params.classId;
   const theme = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
 
   const [isLoading, setIsLoading] = useState(true);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
@@ -68,6 +69,11 @@ export default function QuizDetailScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitDialogVisible, setSubmitDialogVisible] = useState(false);
   const [submissionData, setSubmissionData] = useState<any>(null);
+  const contentMaxWidth = 1100;
+  const horizontalPadding = windowWidth >= 1280 ? 48 : windowWidth >= 900 ? 32 : 20;
+  const stackQuizInfo = windowWidth < 520;
+  const fullWidthChips = windowWidth < 420;
+  const stackStatusToggle = windowWidth < 520;
 
   const loadQuiz = useCallback(async () => {
     if (!quizId) return;
@@ -901,8 +907,12 @@ export default function QuizDetailScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingHorizontal: horizontalPadding },
+        ]}
       >
+        <View style={[styles.contentWrapper, { maxWidth: contentMaxWidth }]}>
         <Card style={styles.headerCard} mode="elevated">
           <Card.Title
             title={quiz.title}
@@ -919,13 +929,22 @@ export default function QuizDetailScreen() {
             )}
           />
           <Card.Content>
-            <View style={styles.quizInfo}>
-              <Chip icon="file-question" style={styles.infoChip}>
+            <View style={[styles.quizInfo, stackQuizInfo && styles.quizInfoStacked]}>
+              <Chip
+                icon="file-question"
+                style={[
+                  styles.infoChip,
+                  fullWidthChips && styles.fullWidthChip,
+                ]}>
                 {quiz.questions.length} Question{quiz.questions.length !== 1 ? 's' : ''}
               </Chip>
               <Chip
                 icon="star"
-                style={[styles.infoChip, styles.pointsChip]}
+                style={[
+                  styles.infoChip,
+                  styles.pointsChip,
+                  fullWidthChips && styles.fullWidthChip,
+                ]}
               >
                 {totalPoints(quiz)} Points
               </Chip>
@@ -933,6 +952,7 @@ export default function QuizDetailScreen() {
                 icon="gauge"
                 style={[
                   styles.infoChip,
+                  fullWidthChips && styles.fullWidthChip,
                   { backgroundColor: getDifficultyColor(quiz.difficulty) + '20' },
                 ]}
                 textStyle={{ color: getDifficultyColor(quiz.difficulty) }}
@@ -944,6 +964,7 @@ export default function QuizDetailScreen() {
                 style={[
                   styles.infoChip,
                   styles.statusChip,
+                  fullWidthChips && styles.fullWidthChip,
                   { backgroundColor: getStatusColor(quiz.status) + '20' },
                 ]}
                 textStyle={{ color: getStatusColor(quiz.status) }}
@@ -954,7 +975,7 @@ export default function QuizDetailScreen() {
             {/* Only show status toggle to teachers */}
             {userRole === 'teacher' && (
               <View style={styles.statusToggleContainer}>
-                <View style={styles.statusToggleRow}>
+                <View style={[styles.statusToggleRow, stackStatusToggle && styles.statusToggleRowStacked]}>
                   <Text variant="bodyLarge" style={styles.statusLabel}>
                     Quiz Status:
                   </Text>
@@ -963,7 +984,12 @@ export default function QuizDetailScreen() {
                     onValueChange={handleQuickToggle}
                     disabled={isUpdatingStatus}
                   />
-                  <Text variant="bodyMedium" style={[styles.statusText, { color: getStatusColor(quiz.status) }]}>
+                  <Text
+                    variant="bodyMedium"
+                    style={[
+                      styles.statusText,
+                      { color: getStatusColor(quiz.status) },
+                    ]}>
                     {getStatusLabel(quiz.status)}
                   </Text>
                 </View>
@@ -1042,6 +1068,7 @@ export default function QuizDetailScreen() {
             </Card.Content>
           </Card>
         )}
+        </View>
       </ScrollView>
 
       <Portal>
@@ -1105,10 +1132,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
-    gap: 16,
+    paddingVertical: 16,
     paddingBottom: 48,
-    maxWidth: '100%',
+    gap: 16,
+    alignItems: 'center',
+  },
+  contentWrapper: {
+    width: '100%',
+    gap: 16,
   },
   loadingContainer: {
     flex: 1,
@@ -1143,8 +1174,15 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 12,
   },
+  quizInfoStacked: {
+    flexDirection: 'column',
+  },
   infoChip: {
     backgroundColor: '#E3F2FD',
+  },
+  fullWidthChip: {
+    width: '100%',
+    justifyContent: 'flex-start',
   },
   pointsChip: {
     backgroundColor: '#FFF9C4',
@@ -1395,6 +1433,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     marginBottom: 8,
+  },
+  statusToggleRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 6,
   },
   statusLabel: {
     fontWeight: '600',
